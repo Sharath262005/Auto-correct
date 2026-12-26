@@ -1,0 +1,135 @@
+import axios from "axios";
+
+const api = axios.create({
+  baseURL: import.meta.env?.VITE_API_URL || "http://localhost:3000/api",
+  headers: {
+    "Content-Type": "application/json"
+  },
+  timeout: 10000
+});
+
+/**
+ * Checks whether an Axios error was triggered by request cancellation.
+ */
+export function isRequestCanceled(error) {
+  return (
+    axios.isCancel(error) ||
+    error?.code === "ERR_CANCELED" ||
+    error?.name === "CanceledError"
+  );
+}
+
+/**
+ * Extracts a user-friendly error message from an Axios failure.
+ */
+export function getErrorMessage(error, fallback = "Unable to complete the request.") {
+  if (error?.response?.data?.message) {
+    return error.response.data.message;
+  }
+  if (!error?.response) {
+    return "Cannot reach the MedSearch backend server. Please confirm it is running on http://localhost:3000.";
+  }
+  return error.message || fallback;
+}
+
+/**
+ * GET /api/search/suggest?q=...
+ */
+export async function fetchSuggestions(query, { limit = 5, signal } = {}) {
+  const response = await api.get("/search/suggest", {
+    params: { q: query, limit },
+    signal
+  });
+  return response.data;
+}
+
+/**
+ * GET /api/search?q=...
+ */
+export async function searchMedicalTerm(query, { limit = 5, signal } = {}) {
+  const response = await api.get("/search", {
+    params: { q: query, limit },
+    signal
+  });
+  return response.data;
+}
+
+/**
+ * GET /api/terms/:id
+ */
+export async function fetchTermById(id, { signal } = {}) {
+  const response = await api.get(`/terms/${id}`, { signal });
+  return response.data;
+}
+
+/**
+ * GET /api/terms?category=...
+ */
+export async function fetchTerms({ category, signal } = {}) {
+  const params = category && category !== "All" ? { category } : undefined;
+  const response = await api.get("/terms", { params, signal });
+  return response.data;
+}
+
+/**
+ * GET /api/categories
+ */
+export async function fetchCategories({ signal } = {}) {
+  const response = await api.get("/categories", { signal });
+  return response.data;
+}
+
+/**
+ * POST /api/history
+ */
+export async function saveHistoryEntry({ query, selectedTerm = null, selectedTermId = null, matchType = null }) {
+  const response = await api.post("/history", {
+    query,
+    selectedTerm,
+    selectedTermId,
+    matchType
+  });
+  return response.data;
+}
+
+/**
+ * GET /api/history
+ */
+export async function fetchHistory({ limit = 50, signal } = {}) {
+  const response = await api.get("/history", { params: { limit }, signal });
+  return response.data;
+}
+
+/**
+ * DELETE /api/history
+ */
+export async function clearHistory() {
+  const response = await api.delete("/history");
+  return response.data;
+}
+
+/**
+ * POST /api/benchmark/run
+ */
+export async function runBenchmark({ sizes, maxDistance, queries } = {}, { signal } = {}) {
+  const payload = {
+    ...(sizes ? { sizes } : {}),
+    ...(maxDistance !== undefined ? { maxDistance } : {}),
+    ...(queries ? { queries } : {})
+  };
+  const response = await api.post("/benchmark/run", payload, {
+    signal,
+    timeout: 60000
+  });
+  return response.data;
+}
+
+/**
+ * GET /api/benchmark/results
+ */
+export async function fetchBenchmarkResults({ signal } = {}) {
+  const response = await api.get("/benchmark/results", { signal });
+  return response.data;
+}
+
+export default api;
