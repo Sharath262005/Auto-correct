@@ -7,6 +7,7 @@ import {
   resolveAlias,
   searchMedicalTerms,
   findPrefixMatches,
+  findAliasSuggestions,
   searchWithMetrics,
   lookupMedicalTerm
 } from "../src/services/searchService.js";
@@ -164,6 +165,26 @@ describe("searchService and rankingService", () => {
 
     // Levenshtein spelling search for 3-char "dia" remains strict whole-word distance (maxDistance 1)
     assert.deepEqual(searchMedicalTerms("dia", sampleDictionary), []);
+  });
+
+  it("finds partial and misspelled alias suggestions like high and high blood presure", () => {
+    const richAliases = [
+      { alias: "high blood pressure", term: "hypertension", frequency: 700 },
+      { alias: "high blood sugar", term: "diabetes", frequency: 900 }
+    ];
+
+    const partial = findAliasSuggestions("high", richAliases);
+    assert.equal(partial.length, 2);
+    assert.equal(partial[0].alias, "high blood sugar");
+    assert.equal(partial[0].term, "diabetes");
+    assert.equal(partial[1].alias, "high blood pressure");
+    assert.equal(partial[1].term, "hypertension");
+
+    const typo = findAliasSuggestions("high blood presure", richAliases);
+    assert.equal(typo.length, 1);
+    assert.equal(typo[0].alias, "high blood pressure");
+    assert.equal(typo[0].term, "hypertension");
+    assert.equal(typo[0].distance, 1);
   });
 
   it("validates invalid inputs in rankingService and searchService", () => {

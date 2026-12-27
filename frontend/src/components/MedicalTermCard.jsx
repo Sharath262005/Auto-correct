@@ -1,4 +1,4 @@
-import { BookOpen, ExternalLink } from "lucide-react";
+import { BookOpen, ExternalLink, FileText } from "lucide-react";
 
 function MedicalTermCard({ termData, queryContext, aliasMatched }) {
   if (!termData) {
@@ -41,6 +41,29 @@ function MedicalTermCard({ termData, queryContext, aliasMatched }) {
               </span>
             ))}
           </div>
+        </div>
+      )}
+
+      {Array.isArray(termData.documents) && termData.documents.length > 0 && (
+        <div className="term-documents">
+          <span className="meta-label">Verified Reference Documents:</span>
+          <ul className="term-doc-list">
+            {termData.documents.map((doc) => (
+              <li key={doc.id} className="term-doc-item">
+                <a
+                  href={doc.documentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="term-doc-link"
+                >
+                  <FileText size={14} aria-hidden="true" />
+                  <span>{doc.title}</span>
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+                <p className="term-doc-summary">{doc.summary}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

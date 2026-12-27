@@ -80,6 +80,24 @@ export async function fetchCategories({ signal } = {}) {
 }
 
 /**
+ * GET /api/documents?category=...&termId=...
+ */
+export async function fetchDocuments({ category, termId, signal } = {}) {
+  const params = {};
+  if (category && category !== "All") {
+    params.category = category;
+  }
+  if (termId) {
+    params.termId = termId;
+  }
+  const response = await api.get("/documents", {
+    params: Object.keys(params).length > 0 ? params : undefined,
+    signal
+  });
+  return response.data;
+}
+
+/**
  * POST /api/history
  */
 export async function saveHistoryEntry({ query, selectedTerm = null, selectedTermId = null, matchType = null }) {

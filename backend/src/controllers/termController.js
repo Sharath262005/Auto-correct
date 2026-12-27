@@ -3,7 +3,8 @@ import {
   getDatabase,
   getTermsByCategory,
   getTermById,
-  getCategories
+  getCategories,
+  getDocuments
 } from "../database/connection.js";
 import { HttpError } from "../middleware/errorHandler.js";
 
@@ -13,6 +14,11 @@ const termIdParamsSchema = z.object({
 
 const termListQuerySchema = z.object({
   category: z.string().trim().max(60).optional()
+});
+
+const documentListQuerySchema = z.object({
+  category: z.string().trim().max(60).optional(),
+  termId: z.coerce.number().int().positive().optional()
 });
 
 /**
@@ -70,6 +76,24 @@ export function createTermController(dbOrProvider) {
         const db = resolveDb();
         const categories = getCategories(db);
         return res.status(200).json({ categories });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    /**
+     * GET /api/documents?category=Cardiology&termId=2
+     */
+    listDocuments(req, res, next) {
+      try {
+        const { category, termId } = documentListQuerySchema.parse(req.query);
+        const db = resolveDb();
+        const documents = getDocuments({ category, termId }, db);
+        return res.status(200).json({
+          category: category || "All",
+          count: documents.length,
+          documents
+        });
       } catch (error) {
         return next(error);
       }

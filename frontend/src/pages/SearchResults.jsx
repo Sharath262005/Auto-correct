@@ -22,6 +22,7 @@ function SearchResults() {
   const [searchData, setSearchData] = useState(null);
   const [selectedTerm, setSelectedTerm] = useState(null);
   const [selectedContext, setSelectedContext] = useState({ query: "", alias: null });
+  const [autoCorrected, setAutoCorrected] = useState(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingTerm, setIsLoadingTerm] = useState(false);
@@ -38,6 +39,7 @@ function SearchResults() {
     if (!urlQuery) {
       setSearchData(null);
       setSelectedTerm(null);
+      setAutoCorrected(null);
       setErrorMessage("");
       return undefined;
     }
@@ -49,6 +51,7 @@ function SearchResults() {
       setIsLoading(true);
       setErrorMessage("");
       setSelectedTerm(null);
+      setAutoCorrected(null);
 
       try {
         const data = await searchMedicalTerm(urlQuery, { signal: controller.signal });
@@ -59,6 +62,7 @@ function SearchResults() {
         setSearchData(data);
 
         if (data.matchType === "exact" && data.result) {
+          setInputValue(data.result.term);
           setSelectedTerm(data.result);
           setSelectedContext({ query: urlQuery, alias: null });
           saveHistoryEntry({
@@ -67,7 +71,11 @@ function SearchResults() {
             selectedTermId: data.result.id,
             matchType: "exact"
           }).catch(() => {});
-        } else if (data.matchType === "alias" && data.result) {
+          return;
+        }
+
+        if (data.matchType === "alias" && data.result) {
+          setInputValue(data.result.term);
           setSelectedTerm(data.result);
           setSelectedContext({ query: urlQuery, alias: data.aliasMatched });
           saveHistoryEntry({
@@ -75,6 +83,52 @@ function SearchResults() {
             selectedTerm: data.result.term,
             selectedTermId: data.result.id,
             matchType: "alias"
+          }).catch(() => {});
+          return;
+        }
+
+        // Auto-select and fill the search bar with the top suggestion for fuzzy/prefix/alias candidates.
+        let topCandidate = null;
+        let topMatchType = data.matchType;
+        let topAlias = null;
+
+        if (data.matchType === "fuzzy" && data.suggestions?.length > 0) {
+          topCandidate = data.suggestions[0];
+          topMatchType = "suggestion";
+        } else if (data.matchType === "prefix" && data.prefixMatches?.length > 0) {
+          topCandidate = data.prefixMatches[0];
+          topMatchType = "prefix";
+        } else if (data.matchType === "alias_suggestion" && data.aliasSuggestions?.length > 0) {
+          topCandidate = data.aliasSuggestions[0];
+          topMatchType = "alias";
+          topAlias = topCandidate.alias;
+        }
+
+        if (topCandidate) {
+          const targetId = topCandidate.term_id ?? topCandidate.id;
+          setInputValue(topCandidate.term);
+          setAutoCorrected({
+            original: urlQuery,
+            corrected: topCandidate.term,
+            distance: topCandidate.distance ?? null,
+            alias: topAlias
+          });
+
+          const details = targetId
+            ? await fetchTermById(targetId, { signal: controller.signal })
+            : topCandidate;
+
+          if (!isCurrent) {
+            return;
+          }
+
+          setSelectedTerm(details);
+          setSelectedContext({ query: urlQuery, alias: topAlias });
+          saveHistoryEntry({
+            query: urlQuery,
+            selectedTerm: details.term,
+            selectedTermId: details.id ?? null,
+            matchType: topMatchType
           }).catch(() => {});
         } else {
           saveHistoryEntry({
@@ -120,10 +174,19 @@ function SearchResults() {
     setSearchParams({ q: clean });
   };
 
-  const handleSelectSuggestion = async (suggestion, matchType = "suggestion") => {
-    if (!suggestion.id) {
+  const handleSelectSuggestion = async (suggestion, matchType = "suggestion", aliasLabel = null) => {
+    const targetId = suggestion.term_id ?? suggestion.id;
+    setInputValue(suggestion.term);
+    setAutoCorrected({
+      original: urlQuery,
+      corrected: suggestion.term,
+      distance: suggestion.distance ?? null,
+      alias: aliasLabel
+    });
+
+    if (!targetId) {
       setSelectedTerm(suggestion);
-      setSelectedContext({ query: urlQuery, alias: null });
+      setSelectedContext({ query: urlQuery, alias: aliasLabel });
       return;
     }
 
@@ -135,17 +198,17 @@ function SearchResults() {
     setErrorMessage("");
 
     try {
-      const details = await fetchTermById(suggestion.id, { signal: controller.signal });
+      const details = await fetchTermById(targetId, { signal: controller.signal });
       if (controller.signal.aborted) {
         return;
       }
       setSelectedTerm(details);
-      setSelectedContext({ query: urlQuery, alias: null });
+      setSelectedContext({ query: urlQuery, alias: aliasLabel });
       saveHistoryEntry({
         query: urlQuery,
         selectedTerm: details.term,
         selectedTermId: details.id,
-        matchType
+        matchType: aliasLabel ? "alias" : matchType
       }).catch(() => {});
     } catch (error) {
       if (!isRequestCanceled(error)) {
@@ -160,6 +223,7 @@ function SearchResults() {
 
   const suggestions = searchData?.suggestions ?? [];
   const prefixMatches = searchData?.prefixMatches ?? [];
+  const aliasSuggestions = searchData?.aliasSuggestions ?? [];
   const aliasBanner =
     searchData?.matchType === "alias" && searchData?.result
       ? {
@@ -189,6 +253,18 @@ function SearchResults() {
         {urlQuery && (
           <p className="query-summary">
             Original query: <code>{urlQuery}</code>
+            {autoCorrected && (
+              <>
+                {" "}
+                · Auto-corrected to: <code>{autoCorrected.corrected}</code>
+                {typeof autoCorrected.distance === "number" && (
+                  <>
+                    {" "}
+                    ({autoCorrected.distance} {autoCorrected.distance === 1 ? "edit" : "edits"})
+                  </>
+                )}
+              </>
+            )}
           </p>
         )}
       </div>
@@ -211,17 +287,20 @@ function SearchResults() {
 
       {!isLoading && searchData && (
         <div className="results-stack">
-          {(aliasBanner || suggestions.length > 0 || prefixMatches.length > 0) && (
+          {(aliasBanner || suggestions.length > 0 || prefixMatches.length > 0 || aliasSuggestions.length > 0) && (
             <SuggestionList
               query={urlQuery}
               suggestions={suggestions}
               prefixMatches={prefixMatches}
+              aliasSuggestions={aliasSuggestions}
               aliasMatch={aliasBanner}
               selectedId={selectedTerm?.id ?? null}
               onSelectSuggestion={(item) => handleSelectSuggestion(item, "suggestion")}
               onSelectPrefix={(item) => handleSelectSuggestion(item, "prefix")}
+              onSelectAliasSuggestion={(item) => handleSelectSuggestion(item, "alias", item.alias)}
               onSelectAlias={() => {
                 if (searchData.result) {
+                  setInputValue(searchData.result.term);
                   setSelectedTerm(searchData.result);
                   setSelectedContext({ query: urlQuery, alias: searchData.aliasMatched });
                 }

@@ -85,6 +85,30 @@ describe("MedSearch Express API", () => {
     assert.equal(searchBody.prefixMatches[0].term, "diabetes");
   });
 
+  it("GET /api/search/suggest returns aliasSuggestions for partial and misspelled phrases like high and high blood presure", async () => {
+    const partialRes = await fetch(`${baseUrl}/api/search/suggest?q=high`);
+    const partialBody = await partialRes.json();
+
+    assert.equal(partialRes.status, 200);
+    assert.ok(Array.isArray(partialBody.aliasSuggestions));
+    assert.ok(partialBody.aliasSuggestions.some((item) => item.term === "hypertension" && item.alias === "high blood pressure"));
+    assert.ok(partialBody.aliasSuggestions.some((item) => item.term === "diabetes" && item.alias === "high blood sugar"));
+
+    const typoRes = await fetch(`${baseUrl}/api/search/suggest?q=high%20blood%20presure`);
+    const typoBody = await typoRes.json();
+
+    assert.equal(typoRes.status, 200);
+    assert.equal(typoBody.aliasSuggestions[0].term, "hypertension");
+    assert.equal(typoBody.aliasSuggestions[0].alias, "high blood pressure");
+    assert.equal(typoBody.aliasSuggestions[0].distance, 1);
+
+    const searchRes = await fetch(`${baseUrl}/api/search?q=high`);
+    const searchBody = await searchRes.json();
+    assert.equal(searchRes.status, 200);
+    assert.equal(searchBody.matchType, "alias_suggestion");
+    assert.ok(searchBody.aliasSuggestions.some((item) => item.term === "hypertension"));
+  });
+
   it("GET /api/search/suggest resolves exact medical aliases separately from typos", async () => {
     const res = await fetch(`${baseUrl}/api/search/suggest?q=high%20blood%20pressure`);
     const body = await res.json();
@@ -195,6 +219,22 @@ describe("MedSearch Express API", () => {
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(body.categories));
     assert.ok(body.categories.some((c) => c.category === "Endocrinology" && c.termCount === expectedEndoCount));
+  });
+
+  it("GET /api/documents returns verified medical documents with optional filtering", async () => {
+    const allRes = await fetch(`${baseUrl}/api/documents`);
+    const allBody = await allRes.json();
+
+    assert.equal(allRes.status, 200);
+    assert.ok(allBody.count >= 20);
+    assert.ok(Array.isArray(allBody.documents[0].keyPoints));
+
+    const cardioRes = await fetch(`${baseUrl}/api/documents?category=Cardiology`);
+    const cardioBody = await cardioRes.json();
+
+    assert.equal(cardioRes.status, 200);
+    assert.ok(cardioBody.count >= 1);
+    assert.ok(cardioBody.documents.every((d) => d.category === "Cardiology"));
   });
 
   it("POST /api/benchmark/run persists results and GET /api/benchmark/results returns latest run", async () => {

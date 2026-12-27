@@ -1,3 +1,5 @@
+import { ArrowRight } from "lucide-react";
+
 function SuggestionItem({ suggestion, isSelected, onSelect, badgeVariant = "distance" }) {
   let badgeText = "Prefix match";
   let badgeClass = "distance-prefix";
@@ -13,6 +15,14 @@ function SuggestionItem({ suggestion, isSelected, onSelect, badgeVariant = "dist
       badgeText = `${suggestion.distance} edits`;
       badgeClass = "distance-fuzzy";
     }
+  } else if (badgeVariant === "alias") {
+    if (typeof suggestion.distance === "number") {
+      badgeText = suggestion.distance === 1 ? "Alias · 1 edit" : `Alias · ${suggestion.distance} edits`;
+      badgeClass = "distance-fuzzy";
+    } else {
+      badgeText = "Alias match";
+      badgeClass = "distance-alias";
+    }
   }
 
   return (
@@ -23,7 +33,15 @@ function SuggestionItem({ suggestion, isSelected, onSelect, badgeVariant = "dist
         onClick={() => onSelect(suggestion)}
       >
         <div className="suggestion-main">
-          <span className="suggestion-term">{suggestion.term}</span>
+          {badgeVariant === "alias" && suggestion.alias ? (
+            <>
+              <span className="suggestion-alias-label">{suggestion.alias}</span>
+              <ArrowRight size={14} className="suggestion-arrow" aria-hidden="true" />
+              <span className="suggestion-term">{suggestion.term}</span>
+            </>
+          ) : (
+            <span className="suggestion-term">{suggestion.term}</span>
+          )}
           {suggestion.category && (
             <span className="category-pill">{suggestion.category}</span>
           )}

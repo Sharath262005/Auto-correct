@@ -51,3 +51,21 @@ CREATE TABLE IF NOT EXISTS benchmark_runs (
     report_json TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS medical_documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    term_id INTEGER,
+    title TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL,
+    document_type TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    key_points TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    document_url TEXT NOT NULL,
+    FOREIGN KEY (term_id)
+        REFERENCES medical_terms(id)
+        ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_medical_documents_category
+    ON medical_documents(category);

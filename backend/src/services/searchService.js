@@ -273,6 +273,119 @@ export function findPrefixMatches(query, dictionary, options = {}) {
 }
 
 /**
+ * Finds medical alias matches for partial phrases (e.g., "high" -> "high blood pressure" -> "hypertension")
+ * and multi-word alias typos (e.g., "high blood presure" -> "high blood pressure"), keeping aliases
+ * separate from canonical whole-word Levenshtein candidates.
+ *
+ * @param {string} query - Search query.
+ * @param {Array<object>} aliases - Alias records containing `{ alias, term, ... }`.
+ * @param {object} [options={}] - Optional `{ limit = 5, minLength = 2, excludeTerms = [] }`.
+ * @returns {Array<object>} Ranked alias suggestions deduplicated by canonical term.
+ */
+export function findAliasSuggestions(query, aliases, options = {}) {
+  const normalizedQuery = normalizeQuery(query);
+  if (!Array.isArray(aliases) || aliases.length === 0) {
+    return [];
+  }
+
+  const limit = options.limit ?? 5;
+  const minLength = options.minLength ?? 2;
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new RangeError("Limit must be a non-negative integer.");
+  }
+
+  if (normalizedQuery.length < minLength || limit === 0) {
+    return [];
+  }
+
+  const excluded = new Set(
+    (options.excludeTerms ?? []).map((term) => normalizeQuery(String(term)))
+  );
+
+  const bestByTerm = new Map();
+
+  for (const entry of aliases) {
+    if (!entry || typeof entry.alias !== "string" || typeof entry.term !== "string") {
+      continue;
+    }
+
+    const normalizedTerm = normalizeQuery(entry.term);
+    if (!normalizedTerm || excluded.has(normalizedTerm)) {
+      continue;
+    }
+
+    const normalizedAlias = normalizeQuery(entry.alias);
+    if (!normalizedAlias || normalizedAlias === normalizedQuery) {
+      continue;
+    }
+
+    let matchRank = null;
+    let aliasDistance = null;
+
+    if (normalizedAlias.startsWith(normalizedQuery)) {
+      matchRank = 0;
+    } else if (normalizedAlias.split(" ").some((token) => token.startsWith(normalizedQuery))) {
+      matchRank = 1;
+    } else if (
+      normalizedQuery.length >= 4 &&
+      (normalizedAlias.includes(" ") || normalizedQuery.includes(" "))
+    ) {
+      const maxAliasDistance = normalizedAlias.length >= 10 ? 2 : 1;
+      if (Math.abs(normalizedQuery.length - normalizedAlias.length) <= maxAliasDistance) {
+        const dist = optimizedLevenshtein(normalizedQuery, normalizedAlias);
+        if (dist <= maxAliasDistance) {
+          matchRank = 2;
+          aliasDistance = dist;
+        }
+      }
+    }
+
+    if (matchRank === null) {
+      continue;
+    }
+
+    const candidate = {
+      ...entry,
+      frequency:
+        typeof entry.frequency === "number" && Number.isFinite(entry.frequency)
+          ? entry.frequency
+          : 0,
+      matchRank,
+      distance: aliasDistance
+    };
+
+    const existing = bestByTerm.get(normalizedTerm);
+    if (
+      !existing ||
+      candidate.matchRank < existing.matchRank ||
+      (candidate.matchRank === existing.matchRank &&
+        (candidate.distance ?? 0) < (existing.distance ?? 0)) ||
+      (candidate.matchRank === existing.matchRank &&
+        (candidate.distance ?? 0) === (existing.distance ?? 0) &&
+        candidate.frequency > existing.frequency)
+    ) {
+      bestByTerm.set(normalizedTerm, candidate);
+    }
+  }
+
+  return Array.from(bestByTerm.values())
+    .sort((a, b) => {
+      if (a.matchRank !== b.matchRank) {
+        return a.matchRank - b.matchRank;
+      }
+      if ((a.distance ?? 0) !== (b.distance ?? 0)) {
+        return (a.distance ?? 0) - (b.distance ?? 0);
+      }
+      if (b.frequency !== a.frequency) {
+        return b.frequency - a.frequency;
+      }
+      return String(a.alias).localeCompare(String(b.alias));
+    })
+    .slice(0, limit)
+    .map(({ matchRank: _rank, ...rest }) => rest);
+}
+
+/**
  * Unified lookup separating exact term matches, exact alias resolution,
  * and character-level spelling suggestions.
  *

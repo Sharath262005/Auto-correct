@@ -33,6 +33,7 @@ export function createApp({ db } = {}) {
         "GET /api/terms",
         "GET /api/terms/:id",
         "GET /api/categories",
+        "GET /api/documents",
         "GET /api/history",
         "POST /api/history",
         "DELETE /api/history",

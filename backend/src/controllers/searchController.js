@@ -15,6 +15,7 @@ import {
   resolveAlias,
   searchMedicalTerms,
   findPrefixMatches,
+  findAliasSuggestions,
   lookupMedicalTerm
 } from "../services/searchService.js";
 import { runBenchmark } from "../../benchmark/runBenchmark.js";
@@ -82,7 +83,8 @@ export function createSearchController(dbOrProvider) {
             query: normalizedQuery,
             aliasMatch,
             suggestions: [],
-            prefixMatches: []
+            prefixMatches: [],
+            aliasSuggestions: []
           });
         }
 
@@ -92,17 +94,25 @@ export function createSearchController(dbOrProvider) {
           ...(parsed.maxDistance !== undefined ? { maxDistance: parsed.maxDistance } : {})
         });
 
+        const suggestionTerms = suggestions.map((item) => item.term);
         const prefixMatches = findPrefixMatches(normalizedQuery, terms, {
           limit,
           minLength: 2,
-          excludeTerms: suggestions.map((item) => item.term)
+          excludeTerms: suggestionTerms
+        });
+
+        const aliasSuggestions = findAliasSuggestions(normalizedQuery, aliases, {
+          limit,
+          minLength: 2,
+          excludeTerms: suggestionTerms
         });
 
         return res.status(200).json({
           query: normalizedQuery,
           aliasMatch: null,
           suggestions,
-          prefixMatches
+          prefixMatches,
+          aliasSuggestions
         });
       } catch (error) {
         return next(error);
@@ -130,6 +140,7 @@ export function createSearchController(dbOrProvider) {
         let result = null;
         let aliasMatched = null;
         let prefixMatches = [];
+        let aliasSuggestions = [];
 
         if (lookup.exactMatch) {
           matchType = "exact";
@@ -141,16 +152,25 @@ export function createSearchController(dbOrProvider) {
             ? (getTermById(lookup.aliasMatch.term_id, db) ?? lookup.aliasMatch)
             : lookup.aliasMatch;
         } else {
+          const suggestionTerms = lookup.suggestions.map((item) => item.term);
           prefixMatches = findPrefixMatches(lookup.query, terms, {
             limit,
             minLength: 2,
-            excludeTerms: lookup.suggestions.map((item) => item.term)
+            excludeTerms: suggestionTerms
+          });
+
+          aliasSuggestions = findAliasSuggestions(lookup.query, aliases, {
+            limit,
+            minLength: 2,
+            excludeTerms: suggestionTerms
           });
 
           if (lookup.suggestions.length > 0) {
             matchType = "fuzzy";
           } else if (prefixMatches.length > 0) {
             matchType = "prefix";
+          } else if (aliasSuggestions.length > 0) {
+            matchType = "alias_suggestion";
           }
         }
 
@@ -160,7 +180,8 @@ export function createSearchController(dbOrProvider) {
           result,
           aliasMatched,
           suggestions: lookup.suggestions,
-          prefixMatches
+          prefixMatches,
+          aliasSuggestions
         });
       } catch (error) {
         return next(error);

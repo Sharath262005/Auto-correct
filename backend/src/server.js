@@ -1,15 +1,18 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
-import { getDatabase, closeDatabase, getAllTerms } from "./database/connection.js";
-import { seedDatabase } from "./database/seed.js";
+import { getDatabase, closeDatabase, getAllTerms, getDocuments } from "./database/connection.js";
+import { seedDatabase, VERIFIED_TERMS, VERIFIED_DOCUMENTS } from "./database/seed.js";
 
 const PORT = Number(process.env.PORT) || 3000;
 
 const db = getDatabase();
-if (getAllTerms(db).length === 0) {
+if (
+  getAllTerms(db).length < VERIFIED_TERMS.length ||
+  getDocuments({}, db).length < VERIFIED_DOCUMENTS.length
+) {
   const summary = seedDatabase(db);
   console.log(
-    `Auto-seeded empty MedSearch database: ${summary.sourcesCount} sources, ${summary.termsCount} terms, ${summary.aliasesCount} aliases.`
+    `Synced MedSearch database: ${summary.sourcesCount} sources, ${summary.termsCount} terms, ${summary.aliasesCount} aliases, ${summary.documentsCount} documents.`
   );
 }
 

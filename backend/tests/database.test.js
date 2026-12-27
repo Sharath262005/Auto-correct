@@ -5,9 +5,15 @@ import {
   getAllTerms,
   getAllAliases,
   getTermById,
-  getCategories
+  getCategories,
+  getDocuments
 } from "../src/database/connection.js";
-import { seedDatabase, VERIFIED_SOURCES, VERIFIED_TERMS } from "../src/database/seed.js";
+import {
+  seedDatabase,
+  VERIFIED_SOURCES,
+  VERIFIED_TERMS,
+  VERIFIED_DOCUMENTS
+} from "../src/database/seed.js";
 import { searchMedicalTerms, lookupMedicalTerm } from "../src/services/searchService.js";
 
 describe("SQLite database integration", () => {
@@ -41,6 +47,7 @@ describe("SQLite database integration", () => {
 
     assert.equal(first.sourcesCount, VERIFIED_SOURCES.length);
     assert.equal(first.termsCount, VERIFIED_TERMS.length);
+    assert.equal(first.documentsCount, VERIFIED_DOCUMENTS.length);
     assert.deepEqual(second, first);
   });
 
@@ -84,8 +91,14 @@ describe("SQLite database integration", () => {
     const details = getTermById(diabetes.id, db);
     assert.equal(details.term, "diabetes");
     assert.ok(details.aliases.includes("high blood sugar"));
+    assert.ok(Array.isArray(details.documents));
+    assert.ok(details.documents.length >= 1);
     assert.equal(details.source_name, "MedlinePlus (NIH)");
     assert.equal(getTermById(999999, db), null);
+
+    const cardioDocs = getDocuments({ category: "Cardiology" }, db);
+    assert.ok(cardioDocs.length >= 1);
+    assert.ok(cardioDocs.every((doc) => doc.category === "Cardiology"));
 
     const expectedEndoCount = VERIFIED_TERMS.filter(
       (item) => item.category === "Endocrinology"

@@ -12,6 +12,7 @@ export function createTermRoutes(dbOrProvider) {
   router.get("/terms", controller.listTerms);
   router.get("/terms/:id", controller.getTerm);
   router.get("/categories", controller.listCategories);
+  router.get("/documents", controller.listDocuments);
 
   return router;
 }

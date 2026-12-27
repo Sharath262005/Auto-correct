@@ -5,10 +5,12 @@ function SuggestionList({
   query,
   suggestions = [],
   prefixMatches = [],
+  aliasSuggestions = [],
   aliasMatch,
   selectedId,
   onSelectSuggestion,
   onSelectPrefix,
+  onSelectAliasSuggestion,
   onSelectAlias
 }) {
   if (aliasMatch) {
@@ -39,8 +41,9 @@ function SuggestionList({
 
   const hasSpelling = suggestions.length > 0;
   const hasPrefix = prefixMatches.length > 0;
+  const hasAliasSuggestions = aliasSuggestions.length > 0;
 
-  if (!hasSpelling && !hasPrefix) {
+  if (!hasSpelling && !hasPrefix && !hasAliasSuggestions) {
     return null;
   }
 
@@ -84,6 +87,28 @@ function SuggestionList({
                 badgeVariant="prefix"
                 isSelected={selectedId !== null && item.id === selectedId}
                 onSelect={onSelectPrefix ?? onSelectSuggestion}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {hasAliasSuggestions && (
+        <div className="suggestions-panel">
+          <div className="suggestions-header">
+            <span>Matching aliases &amp; phrases for &ldquo;{query}&rdquo;</span>
+            <span className="suggestions-count">
+              {aliasSuggestions.length} {aliasSuggestions.length === 1 ? "match" : "matches"}
+            </span>
+          </div>
+          <ul className="suggestions-list">
+            {aliasSuggestions.map((item) => (
+              <SuggestionItem
+                key={`alias-${item.term_id ?? item.term}-${item.alias}`}
+                suggestion={item}
+                badgeVariant="alias"
+                isSelected={selectedId !== null && (item.term_id ?? item.id) === selectedId}
+                onSelect={onSelectAliasSuggestion ?? onSelectSuggestion}
               />
             ))}
           </ul>

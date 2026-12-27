@@ -183,10 +183,65 @@ export function getTermById(id, db = getDatabase()) {
     )
     .all(id);
 
+  const documentRows = getDocuments({ termId: id }, db);
+
   return {
     ...termRow,
-    aliases: aliasRows.map((row) => row.alias)
+    aliases: aliasRows.map((row) => row.alias),
+    documents: documentRows
   };
+}
+
+/**
+ * Retrieves verified medical reference documents, optionally filtered by
+ * category or linked `termId`.
+ *
+ * @param {object} [filters={}]
+ * @param {string} [filters.category]
+ * @param {number} [filters.termId]
+ * @param {import("better-sqlite3").Database} [db=getDatabase()]
+ * @returns {Array<object>}
+ */
+export function getDocuments(filters = {}, db = getDatabase()) {
+  const conditions = [];
+  const params = [];
+
+  if (filters.category && filters.category.trim() && filters.category.trim().toLowerCase() !== "all") {
+    conditions.push("LOWER(d.category) = LOWER(?)");
+    params.push(filters.category.trim());
+  }
+
+  if (typeof filters.termId === "number" && Number.isInteger(filters.termId)) {
+    conditions.push("d.term_id = ?");
+    params.push(filters.termId);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+  const rows = db
+    .prepare(
+      `SELECT
+         d.id,
+         d.term_id AS termId,
+         t.term AS relatedTerm,
+         d.title,
+         d.category,
+         d.document_type AS documentType,
+         d.summary,
+         d.key_points AS keyPointsJson,
+         d.source_name AS sourceName,
+         d.document_url AS documentUrl
+       FROM medical_documents d
+       LEFT JOIN medical_terms t ON t.id = d.term_id
+       ${whereClause}
+       ORDER BY d.category ASC, d.title ASC`
+    )
+    .all(...params);
+
+  return rows.map(({ keyPointsJson, ...rest }) => ({
+    ...rest,
+    keyPoints: JSON.parse(keyPointsJson)
+  }));
 }
 
 /**
