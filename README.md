@@ -12,6 +12,8 @@ To evaluate algorithmic trade-offs empirically, the backend implements and bench
 1. **Naive Approach (`src/algorithms/naive.js`):** Full 2D Dynamic Programming matrix of size $(M + 1) \times (L + 1)$.
 2. **Optimized Approach (`src/algorithms/optimized.js`):** Length-based candidate pruning (`|M - L| > T`) combined with space-optimized **Rolling-Row Dynamic Programming** of size $O(\min(M, L))$.
 
+The frontend provides an interactive medical search experience with improved suggestion handling, alias resolution, and spelling correction. Users can explore medical terms through search suggestions and access relevant medical terminology information.
+
 ---
 
 ## 2. Core Algorithm & Recurrence Relation
@@ -44,7 +46,13 @@ Else:
 
 - **Safe Length Pruning:** Because each insertion or deletion alters length by 1, any candidate satisfying $|M - L| > T$ cannot achieve distance $\le T$ and is skipped in $O(1)$ time before running DP.
 - **Two-Level Ranking:** Suggestions are ordered strictly by `(edit_distance ASC, term_frequency DESC, term ASC)` so a higher-frequency term never outranks a closer spelling match.
-- **Alias & Prefix Separation:** Exact medical aliases (e.g., `"high blood pressure"` → `"hypertension"`) resolve via dedicated alias lookup, and partial prefixes (`>= 2` characters, e.g., `"dia"` → `"diabetes"`) are returned separately from Levenshtein spelling candidates.
+- **Alias & Prefix Separation:** Exact medical aliases
+  (e.g., `"high blood pressure"` → `"hypertension"`)
+  resolve through dedicated alias lookup. Partial prefixes
+  (`>= 2` characters, e.g., `"dia"` → `"diabetes"`) are
+  displayed separately from Levenshtein spelling candidates.
+  Improved suggestion handling provides clearer results
+  for medical terminology searches.
 
 ---
 
