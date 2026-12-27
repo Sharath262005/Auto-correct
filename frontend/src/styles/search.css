@@ -548,3 +548,41 @@
     padding: 0.75rem 1.25rem;
   }
 }
+/* Medical autocomplete improvements */
+
+.suggestion-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.suggestion-definition {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.suggestion-highlight {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.suggestion-button {
+  align-items: flex-start;
+}
+
+@media (max-width: 600px) {
+  .suggestion-button {
+    gap: 0.5rem;
+  }
+
+  .suggestion-definition {
+    font-size: 0.8rem;
+  }
+}
