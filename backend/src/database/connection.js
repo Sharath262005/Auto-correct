@@ -5,13 +5,14 @@ import Database from "better-sqlite3";
 
 const DATABASE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_ROOT = path.resolve(DATABASE_DIR, "../..");
-const SCHEMA_PATH = path.join(DATABASE_DIR, "schema.sql");
+const SCHEMA_URL = new URL("./schema.sql", import.meta.url);
 const DEFAULT_DB_PATH = path.join(BACKEND_ROOT, "data", "medsearch.db");
 
 let activeDb = null;
 
 /**
  * Resolves a database path (`:memory:` or filesystem path) relative to backend root.
+ * Uses writable `/tmp/medsearch.db` automatically when running in Vercel Functions.
  *
  * @param {string} [customPath] - Optional override path or `:memory:`.
  * @returns {string} Resolved SQLite path.
@@ -19,7 +20,7 @@ let activeDb = null;
 export function resolveDatabasePath(customPath) {
   const configured = customPath ?? process.env.DB_PATH;
   if (!configured) {
-    return DEFAULT_DB_PATH;
+    return process.env.VERCEL ? "/tmp/medsearch.db" : DEFAULT_DB_PATH;
   }
   if (configured === ":memory:") {
     return ":memory:";
@@ -35,7 +36,7 @@ export function resolveDatabasePath(customPath) {
  * @param {import("better-sqlite3").Database} db - Open better-sqlite3 instance.
  */
 export function initializeSchema(db) {
-  const schemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
+  const schemaSql = fs.readFileSync(SCHEMA_URL, "utf8");
   db.exec(schemaSql);
 }
 

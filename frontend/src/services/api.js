@@ -27,7 +27,7 @@ export function getErrorMessage(error, fallback = "Unable to complete the reques
     return error.response.data.message;
   }
   if (!error?.response) {
-    return "Cannot reach the MedSearch backend server. Please confirm it is running on http://localhost:3000.";
+    return "Cannot reach the MedSearch backend server. Please verify your connection or try again shortly.";
   }
   return error.message || fallback;
 }

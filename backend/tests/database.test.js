@@ -2,6 +2,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   createDatabase,
+  resolveDatabasePath,
   getAllTerms,
   getAllAliases,
   getTermById,
@@ -107,5 +108,24 @@ describe("SQLite database integration", () => {
     const endocrinology = categories.find((c) => c.category === "Endocrinology");
     assert.ok(endocrinology);
     assert.equal(endocrinology.termCount, expectedEndoCount);
+  });
+
+  it("uses writable /tmp/medsearch.db default path when running on Vercel", () => {
+    const prevVercel = process.env.VERCEL;
+    const prevDbPath = process.env.DB_PATH;
+    try {
+      delete process.env.DB_PATH;
+      process.env.VERCEL = "1";
+      assert.equal(resolveDatabasePath(), "/tmp/medsearch.db");
+    } finally {
+      if (prevVercel === undefined) {
+        delete process.env.VERCEL;
+      } else {
+        process.env.VERCEL = prevVercel;
+      }
+      if (prevDbPath !== undefined) {
+        process.env.DB_PATH = prevDbPath;
+      }
+    }
   });
 });

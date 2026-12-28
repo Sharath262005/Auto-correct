@@ -18,17 +18,21 @@ if (
 
 const app = createApp({ db });
 
-const server = app.listen(PORT, () => {
-  console.log(`MedSearch backend listening on http://localhost:${PORT}`);
-});
-
-function shutdown(signal) {
-  console.log(`Received ${signal}, shutting down MedSearch backend...`);
-  server.close(() => {
-    closeDatabase();
-    process.exit(0);
+if (!process.env.VERCEL) {
+  const server = app.listen(PORT, () => {
+    console.log(`MedSearch backend listening on http://localhost:${PORT}`);
   });
+
+  function shutdown(signal) {
+    console.log(`Received ${signal}, shutting down MedSearch backend...`);
+    server.close(() => {
+      closeDatabase();
+      process.exit(0);
+    });
+  }
+
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+export default app;

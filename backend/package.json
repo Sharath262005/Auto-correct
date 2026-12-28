@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "description": "MedSearch spelling correction and medical terminology backend",
   "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
