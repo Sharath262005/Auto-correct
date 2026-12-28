@@ -1,7 +1,23 @@
 import axios from "axios";
 
+/**
+ * Resolves the backend API base URL for Vite dev, Node tests, and single-project production builds.
+ *
+ * @param {Record<string, unknown>} [env] - Environment flags (defaults to Vite `import.meta.env`).
+ * @returns {string} Resolved Axios `baseURL`.
+ */
+export function resolveApiBaseUrl(env = import.meta.env) {
+  if (env?.VITE_API_URL) {
+    return env.VITE_API_URL;
+  }
+  if (env?.PROD) {
+    return "/api";
+  }
+  return "http://localhost:3000/api";
+}
+
 const api = axios.create({
-  baseURL: import.meta.env?.VITE_API_URL || "http://localhost:3000/api",
+  baseURL: resolveApiBaseUrl(),
   headers: {
     "Content-Type": "application/json"
   },
